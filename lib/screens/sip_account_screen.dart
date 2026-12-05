@@ -23,6 +23,7 @@ class _SipAccountScreenState extends State<SipAccountScreen> {
 
   Future<void> _loadAccount() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _username = prefs.getString('username') ?? '-';
       _host = prefs.getString('host') ?? '-';
@@ -31,9 +32,17 @@ class _SipAccountScreenState extends State<SipAccountScreen> {
   }
 
   Color _statusColor(String status) {
-    if (status.contains('REGISTERED')) return Colors.greenAccent;
-    if (status.contains('CONNECTING')) return Colors.orangeAccent;
-    if (status.contains('FAILED') || status.contains('ERROR')) {
+    final normalizedStatus = status.toLowerCase();
+    if (normalizedStatus == 'connected' ||
+        normalizedStatus.contains('registered')) {
+      return Colors.greenAccent;
+    }
+    if (normalizedStatus == 'registering' ||
+        normalizedStatus.contains('connecting')) {
+      return Colors.orangeAccent;
+    }
+    if (normalizedStatus.contains('failed') ||
+        normalizedStatus.contains('error')) {
       return Colors.redAccent;
     }
     return Colors.grey;
@@ -55,9 +64,7 @@ class _SipAccountScreenState extends State<SipAccountScreen> {
             _infoTile('Username', _username),
             _infoTile('Host', _host),
             _infoTile('Transport', _transport),
-
             const SizedBox(height: 24),
-
             _sectionTitle('Connection Status'),
             Row(
               children: [
@@ -73,15 +80,15 @@ class _SipAccountScreenState extends State<SipAccountScreen> {
                 ),
               ],
             ),
-
+            if (sip.error != null) ...[
+              const SizedBox(height: 8),
+              Text(sip.error!, style: const TextStyle(color: Colors.redAccent)),
+            ],
             const Spacer(),
-
             ElevatedButton.icon(
               icon: const Icon(Icons.refresh),
               label: const Text('Re-register SIP'),
-              onPressed: () {
-                sip.reRegister();
-              },
+              onPressed: sip.connecting ? null : sip.reRegister,
             ),
           ],
         ),
@@ -90,32 +97,26 @@ class _SipAccountScreenState extends State<SipAccountScreen> {
   }
 
   Widget _sectionTitle(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Text(
-      text,
-      style: const TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.bold,
-      ),
-    ),
-  );
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(
+          text,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+      );
 
   Widget _infoTile(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Row(
-      children: [
-        SizedBox(
-          width: 100,
-          child: Text(label,
-              style: const TextStyle(color: Colors.white70)),
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 100,
+              child: Text(label, style: const TextStyle(color: Colors.white70)),
+            ),
+            Expanded(
+              child: Text(value,
+                  style: const TextStyle(fontWeight: FontWeight.w500)),
+            ),
+          ],
         ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(fontWeight: FontWeight.w500),
-          ),
-        ),
-      ],
-    ),
-  );
+      );
 }
